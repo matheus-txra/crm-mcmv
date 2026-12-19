@@ -24,9 +24,9 @@ export async function updateSession(request: NextRequest) {
     }
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // confere o login localmente e renova a sessão quando necessário
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims?.sub ?? null;
 
   const path = request.nextUrl.pathname;
   const publica = ROTAS_PUBLICAS.some((r) => path === r || path.startsWith(`${r}/`));

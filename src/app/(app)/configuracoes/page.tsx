@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Bell, Bot, Building2, Link2, Users } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { erroConfiguracaoPush, pushConfigurado } from "@/lib/push";
 import { getUsuarioAtual } from "@/lib/supabase/server";
 import { appUrl } from "@/lib/utils";
 import {
@@ -54,7 +55,8 @@ export default async function ConfiguracoesPage() {
       {/* Notificações */}
       <Secao icone={<Bell className="h-4 w-4" />} titulo="Notificações no celular">
         <ConfigNotificacoes
-          configurado={!!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && !!process.env.VAPID_PRIVATE_KEY}
+          configurado={pushConfigurado()}
+          erro={erroConfiguracaoPush()}
           aparelhos={((corretores ?? []) as Profile[])
             .filter((c) => c.ativo)
             .map((c) => ({ nome: c.nome, total: porUsuario.get(c.id) ?? 0 }))}

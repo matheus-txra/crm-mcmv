@@ -30,11 +30,11 @@ export async function createClient() {
 /** Usuário logado + perfil. Redireciona para /login se não houver sessão. */
 export async function getUsuarioAtual() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) redirect("/login");
+  // getClaims confere o login localmente (sem ir ao servidor do Supabase a cada tela)
+  const { data: dadosLogin } = await supabase.auth.getClaims();
+  const id = dadosLogin?.claims?.sub;
+  if (!id) redirect("/login");
+  const user = { id, email: (dadosLogin?.claims?.email as string | undefined) ?? null };
 
   const { data: profile } = await supabase.from("profiles").select("*").eq("id", user.id).single();
 

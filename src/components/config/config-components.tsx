@@ -441,18 +441,36 @@ export function CopiarTexto({ rotulo, valor, ajuda }: { rotulo: string; valor: s
 // Notificações (chaves VAPID)
 // ---------------------------------------------------------------------
 
-export function ConfigNotificacoes({ configurado, aparelhos }: { configurado: boolean; aparelhos: { nome: string; total: number }[] }) {
+export function ConfigNotificacoes({
+  configurado,
+  erro,
+  aparelhos,
+}: {
+  configurado: boolean;
+  erro?: string | null;
+  aparelhos: { nome: string; total: number }[];
+}) {
   const [chaves, setChaves] = useState<{ publica: string; privada: string } | null>(null);
   const [pendente, iniciar] = useTransition();
+  const [refazer, setRefazer] = useState(false);
 
   return (
     <div className="space-y-4 text-sm">
-      {configurado ? (
-        <p className="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800">
-          Notificações configuradas. Cada pessoa ativa no próprio aparelho, pelo aviso no Dashboard.
-        </p>
+      {configurado && !refazer ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800">
+          <span className="flex-1">Notificações configuradas. Cada pessoa ativa no próprio aparelho, pelo aviso no Dashboard.</span>
+          <button className="text-xs underline" onClick={() => setRefazer(true)}>
+            Gerar chaves novas
+          </button>
+        </div>
       ) : (
         <div className="space-y-3 rounded-lg bg-accent-50 p-3 ring-1 ring-accent-200">
+          {erro && !refazer && <p className="rounded-lg bg-red-50 px-3 py-2 text-red-700">{erro}</p>}
+          {refazer && (
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-800">
+              Atenção: depois de trocar as chaves, todos precisam desativar e ativar as notificações de novo no celular.
+            </p>
+          )}
           <p className="text-slate-700">
             Para ligar as notificações, gere as chaves abaixo (uma única vez) e cadastre as duas na Vercel, em Settings &gt;
             Environment Variables. Depois faça um Redeploy.
