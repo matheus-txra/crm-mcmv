@@ -1,6 +1,6 @@
 # CRM MCMV — estrutura do projeto
 
-Legenda: **[P1]** entregue na Parte 1 · [P2] [P3] [P4] chegam nas próximas partes.
+Legenda: **[P1]** e **[P2]** já entregues · [P3] [P4] chegam nas próximas partes.
 
 ```
 crm-mcmv/
@@ -25,20 +25,20 @@ crm-mcmv/
 │   └── schema.sql                       [P1] tabelas, funções, roleta, RLS e realtime
 │
 └── src/
-    ├── middleware.ts                    [P2] protege as telas (exige login)
+    ├── middleware.ts                    **[P2]** protege as telas (exige login)
     ├── types/
-    │   └── database.ts                  [P2] tipos TypeScript das tabelas
+    │   └── database.ts                  **[P2]** tipos TypeScript das tabelas
     ├── lib/
     │   ├── supabase/
-    │   │   ├── client.ts                [P2] cliente do navegador
-    │   │   ├── server.ts                [P2] cliente das páginas (com cookie de login)
-    │   │   ├── admin.ts                 [P2] cliente service role (webhooks e cron)
-    │   │   └── middleware.ts            [P2] renovação da sessão
-    │   ├── whatsapp.ts                  [P2] envio de mensagens (Evolution / Uazapi / Z-API)
-    │   ├── claude.ts                    [P2] triagem MCMV com o Claude
-    │   ├── meta.ts                      [P2] leitura do lead na Graph API
-    │   ├── roleta.ts                    [P2] distribuição e notificações
-    │   └── utils.ts                     [P2] telefone, moeda, datas, labels das etapas
+    │   │   ├── client.ts                **[P2]** cliente do navegador
+    │   │   ├── server.ts                **[P2]** cliente das páginas (com cookie de login)
+    │   │   ├── admin.ts                 **[P2]** cliente service role (webhooks e cron)
+    │   │   └── middleware.ts            **[P2]** renovação da sessão
+    │   ├── whatsapp.ts                  **[P2]** envio de mensagens (Evolution / Uazapi / Z-API)
+    │   ├── claude.ts                    **[P2]** triagem MCMV com o Claude
+    │   ├── meta.ts                      **[P2]** leitura do lead na Graph API
+    │   ├── roleta.ts                    **[P2]** distribuição e notificações
+    │   └── utils.ts                     **[P2]** telefone, moeda, datas, labels das etapas
     │
     ├── app/
     │   ├── layout.tsx                   [P3] metadados do PWA, fonte, tema
@@ -53,9 +53,9 @@ crm-mcmv/
     │   │   └── configuracoes/page.tsx   [P4] roleta e IA (só gestor)
     │   ├── actions/                     [P3/P4] server actions (assumir, mover etapa, notas, config)
     │   └── api/
-    │       ├── webhooks/meta/route.ts       [P2]
-    │       ├── webhooks/whatsapp/route.ts   [P2]
-    │       └── cron/verificar-roleta/route.ts [P2]
+    │       ├── webhooks/meta/route.ts       **[P2]**
+    │       ├── webhooks/whatsapp/route.ts   **[P2]**
+    │       └── cron/verificar-roleta/route.ts **[P2]**
     │
     └── components/                      [P3/P4] cards, kanban, filtros, badges, etc.
 ```
