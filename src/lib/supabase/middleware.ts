@@ -1,7 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const ROTAS_PUBLICAS = ["/login"];
+const ROTAS_PUBLICAS = ["/login", "/privacidade"];
 
 /** Renova a sessão a cada requisição e protege as telas do CRM. */
 export async function updateSession(request: NextRequest) {

@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Bot, Building2, Link2, Users } from "lucide-react";
+import { Bell, Bot, Building2, Link2, Users } from "lucide-react";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getUsuarioAtual } from "@/lib/supabase/server";
 import { appUrl } from "@/lib/utils";
 import {
+  ConfigNotificacoes,
   CopiarTexto,
   FormConfiguracoes,
   FormEmpreendimento,
@@ -27,6 +29,10 @@ export default async function ConfiguracoesPage() {
     supabase.from("empreendimentos").select("*").order("ativo", { ascending: false }).order("nome"),
   ]);
 
+  const { data: inscricoes } = await createAdminClient().from("push_inscricoes").select("user_id");
+  const porUsuario = new Map<string, number>();
+  for (const i of inscricoes ?? []) porUsuario.set(i.user_id as string, (porUsuario.get(i.user_id as string) ?? 0) + 1);
+
   const cfg = config as Configuracoes;
   const lista = (corretores ?? []) as Profile[];
   const emps = (empreendimentos ?? []) as Empreendimento[];
@@ -43,6 +49,16 @@ export default async function ConfiguracoesPage() {
       <Secao icone={<Bot className="h-4 w-4" />} titulo="Inteligência artificial">
         <ToggleIAGlobal ligada={cfg.ia_ativa_global} />
         <FormConfiguracoes config={cfg} />
+      </Secao>
+
+      {/* Notificações */}
+      <Secao icone={<Bell className="h-4 w-4" />} titulo="Notificações no celular">
+        <ConfigNotificacoes
+          configurado={!!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && !!process.env.VAPID_PRIVATE_KEY}
+          aparelhos={((corretores ?? []) as Profile[])
+            .filter((c) => c.ativo)
+            .map((c) => ({ nome: c.nome, total: porUsuario.get(c.id) ?? 0 }))}
+        />
       </Secao>
 
       {/* Corretores */}

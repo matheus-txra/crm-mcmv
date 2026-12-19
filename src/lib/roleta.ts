@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { enviarTexto } from "@/lib/whatsapp";
+import { enviarPush, idsGestores } from "@/lib/push";
 import {
   appUrl,
   aleatorioEntre,
@@ -71,6 +72,15 @@ export async function distribuirLead(
   // Nenhum corretor disponível: só o gestor é avisado
   if (!corretorId) {
     if (!avisarSemCorretor) return null;
+    if (tipo === "atribuicao") {
+      await enviarPush(await idsGestores(), {
+        titulo: "⚠️ Lead sem corretor disponível",
+        corpo: `${lead.nome}: todos os corretores estão pausados.`,
+        url: linkCrm,
+        tag: `lead-${lead.id}`,
+        insistente: true,
+      });
+    }
     if (admin && tipo === "atribuicao") {
       await enviarTexto(
         admin,
@@ -96,8 +106,26 @@ export async function distribuirLead(
     `💬 Chamar: ${linkWhatsApp(lead.telefone, `Olá, ${primeiroNome(lead.nome)}! Aqui é ${primeiroNome(corretor.nome)}, da imobiliária. Tudo bem?`)}`,
   ].join("\n");
 
+  await enviarPush([corretor.id], {
+    titulo: tipo === "repasse" ? "🔁 Lead repassado para você" : "🏠 Lead novo para você",
+    corpo: `${lead.nome}${lead.cidade ? ` · ${lead.cidade}` : ""}${nomeEmp ? ` · ${nomeEmp}` : ""}. Assuma em até ${config.tempo_limite_aceite_min} min.`,
+    url: linkCrm,
+    tag: `lead-${lead.id}`,
+    insistente: true,
+  });
+
   if (corretor.telefone_whatsapp) {
     await enviarTexto(corretor.telefone_whatsapp, msgCorretor);
+  }
+
+  const gestores = (await idsGestores()).filter((id) => id !== corretor.id);
+  if (gestores.length) {
+    await enviarPush(gestores, {
+      titulo: tipo === "repasse" ? `🔁 Repasse → ${corretor.nome}` : `📥 Lead novo → ${corretor.nome}`,
+      corpo: `${lead.nome}${nomeEmp ? ` · ${nomeEmp}` : ""}`,
+      url: linkCrm,
+      tag: `gestor-lead-${lead.id}`,
+    });
   }
 
   if (admin && admin !== corretor.telefone_whatsapp) {
@@ -165,6 +193,15 @@ export async function enviarPrimeiraMensagemIA(leadId: string) {
 /** Avisa o corretor dono do lead quando a triagem termina ou o cliente pede atendimento humano. */
 export async function avisarCorretorTriagem(lead: Lead, motivo: "concluida" | "pediu_corretor") {
   if (!lead.corretor_id) return;
+
+  await enviarPush([lead.corretor_id], {
+    titulo: motivo === "concluida" ? "✅ Triagem concluída" : "🙋 Cliente quer falar com corretor",
+    corpo: `${lead.nome}${lead.renda_familiar ? ` · renda ${formatarMoeda(lead.renda_familiar)}` : ""}${lead.faixa_mcmv ? ` · faixa ${lead.faixa_mcmv}` : ""}`,
+    url: appUrl(`/leads/${lead.id}`),
+    tag: `triagem-${lead.id}`,
+    insistente: motivo === "pediu_corretor",
+  });
+
   const db = createAdminClient();
   const { data } = await db.from("profiles").select("*").eq("id", lead.corretor_id).single();
   const corretor = data as Profile | null;

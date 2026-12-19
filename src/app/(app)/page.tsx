@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { getUsuarioAtual } from "@/lib/supabase/server";
 import { ETAPAS, cn } from "@/lib/utils";
+import { CartaoNotificacoes } from "@/components/notificacoes";
 import type { EtapaFunil, MetricasGerais, RankingCorretor } from "@/types/database";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -116,6 +117,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           ))}
         </div>
       </div>
+
+      <CartaoNotificacoes />
 
       {isAdmin && (m.sem_corretor ?? 0) > 0 && (
         <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">

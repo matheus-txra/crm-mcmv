@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient, getUsuarioAtual } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { enviarTexto } from "@/lib/whatsapp";
+import { enviarPush } from "@/lib/push";
 import { appUrl, calcularFaixa, formatarTelefone, linkWhatsApp } from "@/lib/utils";
 import type { EtapaFunil, Lead } from "@/types/database";
 
@@ -171,6 +172,14 @@ export async function reatribuirLead(leadId: string, corretorId: string): Promis
     de_corretor_id: lead.corretor_id,
     para_corretor_id: corretorId,
     created_by: user.id,
+  });
+
+  await enviarPush([corretorId], {
+    titulo: "📌 O gestor passou um lead para você",
+    corpo: `${lead.nome}. Assuma em até ${minutos} min.`,
+    url: appUrl(`/leads/${leadId}`),
+    tag: `lead-${leadId}`,
+    insistente: true,
   });
 
   if (corretor.telefone_whatsapp) {

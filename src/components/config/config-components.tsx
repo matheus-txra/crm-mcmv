@@ -26,6 +26,7 @@ import {
   salvarEmpreendimento,
   type EstadoForm,
 } from "@/app/actions/config";
+import { gerarChavesNotificacao } from "@/app/actions/notificacoes";
 import { cn, formatarMoeda, formatarTelefone } from "@/lib/utils";
 import type { Configuracoes, Empreendimento, Profile } from "@/types/database";
 
@@ -432,6 +433,71 @@ export function CopiarTexto({ rotulo, valor, ajuda }: { rotulo: string; valor: s
         </button>
       </div>
       {ajuda && <p className="mt-1 text-xs text-slate-500">{ajuda}</p>}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Notificações (chaves VAPID)
+// ---------------------------------------------------------------------
+
+export function ConfigNotificacoes({ configurado, aparelhos }: { configurado: boolean; aparelhos: { nome: string; total: number }[] }) {
+  const [chaves, setChaves] = useState<{ publica: string; privada: string } | null>(null);
+  const [pendente, iniciar] = useTransition();
+
+  return (
+    <div className="space-y-4 text-sm">
+      {configurado ? (
+        <p className="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800">
+          Notificações configuradas. Cada pessoa ativa no próprio aparelho, pelo aviso no Dashboard.
+        </p>
+      ) : (
+        <div className="space-y-3 rounded-lg bg-accent-50 p-3 ring-1 ring-accent-200">
+          <p className="text-slate-700">
+            Para ligar as notificações, gere as chaves abaixo (uma única vez) e cadastre as duas na Vercel, em Settings &gt;
+            Environment Variables. Depois faça um Redeploy.
+          </p>
+          {!chaves ? (
+            <button
+              className={botaoPrimario}
+              disabled={pendente}
+              onClick={() =>
+                iniciar(async () => {
+                  const r = await gerarChavesNotificacao();
+                  if (r.ok) setChaves({ publica: r.publica, privada: r.privada });
+                })
+              }
+            >
+              {pendente && <Loader2 className="h-4 w-4 animate-spin" />} Gerar chaves
+            </button>
+          ) : (
+            <div className="space-y-3">
+              <CopiarTexto rotulo="NEXT_PUBLIC_VAPID_PUBLIC_KEY" valor={chaves.publica} />
+              <CopiarTexto
+                rotulo="VAPID_PRIVATE_KEY"
+                valor={chaves.privada}
+                ajuda="Chave secreta: cole só na Vercel e não compartilhe. Se fechar esta página, gere de novo."
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {aparelhos.length > 0 && (
+        <div>
+          <p className="mb-1 font-medium text-slate-700">Aparelhos com notificação ativa</p>
+          <ul className="divide-y divide-slate-100 rounded-lg ring-1 ring-slate-200">
+            {aparelhos.map((a) => (
+              <li key={a.nome} className="flex justify-between px-3 py-2">
+                <span>{a.nome}</span>
+                <span className={a.total ? "font-medium text-emerald-700" : "text-red-600"}>
+                  {a.total ? `${a.total} aparelho(s)` : "nenhum"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

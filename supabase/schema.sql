@@ -731,6 +731,17 @@ create policy hist_select on public.lead_historico
   for select to authenticated using (public.pode_ver_lead(lead_id));
 
 -- ---------------------------------------------------------------------
+-- 9.0 ACESSO DA API ÀS TABELAS
+-- Projetos novos do Supabase podem não liberar tabelas novas para a API
+-- automaticamente. A segurança continua garantida pelo RLS acima.
+-- ---------------------------------------------------------------------
+grant usage on schema public to authenticated, service_role;
+grant select, insert, update, delete on all tables in schema public to authenticated, service_role;
+grant usage, select on all sequences in schema public to authenticated, service_role;
+grant execute on function public.is_admin() to authenticated, service_role;
+grant execute on function public.pode_ver_lead(uuid) to authenticated, service_role;
+
+-- ---------------------------------------------------------------------
 -- 9. PERMISSÕES DAS FUNÇÕES
 -- ---------------------------------------------------------------------
 revoke all on function public.atribuir_lead_roleta(uuid, uuid, public.historico_tipo) from public, anon;
@@ -747,6 +758,37 @@ grant execute on function public.ranking_corretores(timestamptz, timestamptz) to
 
 revoke all on function public.metricas_gerais(timestamptz, timestamptz) from public, anon;
 grant execute on function public.metricas_gerais(timestamptz, timestamptz) to authenticated;
+
+-- ---------------------------------------------------------------------
+-- 9.1 NOTIFICAÇÕES PUSH
+-- ---------------------------------------------------------------------
+create table if not exists public.push_inscricoes (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references public.profiles (id) on delete cascade,
+  endpoint    text not null unique,
+  p256dh      text not null,
+  auth        text not null,
+  user_agent  text,
+  created_at  timestamptz not null default now(),
+  ultimo_uso  timestamptz
+);
+
+create index if not exists push_inscricoes_user_idx on public.push_inscricoes (user_id);
+
+alter table public.push_inscricoes enable row level security;
+
+-- cada usuário vê e remove só os próprios aparelhos
+-- (a gravação é feita pelo servidor do CRM)
+drop policy if exists push_select_proprio on public.push_inscricoes;
+create policy push_select_proprio on public.push_inscricoes
+  for select to authenticated using (user_id = auth.uid());
+
+drop policy if exists push_delete_proprio on public.push_inscricoes;
+create policy push_delete_proprio on public.push_inscricoes
+  for delete to authenticated using (user_id = auth.uid());
+
+grant select, delete on public.push_inscricoes to authenticated;
+grant select, insert, update, delete on public.push_inscricoes to service_role;
 
 -- ---------------------------------------------------------------------
 -- 10. REALTIME (funil e conversa atualizam sozinhos na tela)

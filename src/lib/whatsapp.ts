@@ -32,6 +32,11 @@ export async function enviarTexto(telefone: string, texto: string): Promise<Envi
   const numero = normalizarTelefone(telefone);
   if (!numero) return { ok: false, messageId: null, erro: "Telefone inválido" };
 
+  if (!process.env.WHATSAPP_API_URL) {
+    // WhatsApp ainda não configurado: o CRM segue funcionando, só não envia mensagens.
+    return { ok: false, messageId: null, erro: "WhatsApp não configurado" };
+  }
+
   const key = process.env.WHATSAPP_API_KEY || "";
   const instancia = process.env.WHATSAPP_INSTANCE_NAME || "";
   const p = provedor();

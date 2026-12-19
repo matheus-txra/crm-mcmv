@@ -3,6 +3,7 @@ import { LogOut } from "lucide-react";
 import { getUsuarioAtual } from "@/lib/supabase/server";
 import { sair } from "@/app/actions/auth";
 import { NavPrincipal, NavInferior } from "@/components/nav";
+import { AlertaLeadNovo, BotaoNotificacoes } from "@/components/notificacoes";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { profile, isAdmin } = await getUsuarioAtual();
@@ -29,7 +30,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
         <NavPrincipal isAdmin={isAdmin} />
 
-        <div className="mt-auto border-t border-white/10 p-4">
+        <div className="mt-auto">
+          <BotaoNotificacoes />
+        </div>
+
+        <div className="border-t border-white/10 p-4">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-accent-500 text-sm font-semibold">
               {iniciais || "?"}
@@ -64,6 +69,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             priority
           />
           <div className="flex items-center gap-2">
+            <BotaoNotificacoes variante="topo" />
             <span className="text-xs text-brand-200">{profile.nome.split(" ")[0]}</span>
             <form action={sair}>
               <button type="submit" className="rounded-lg p-2 text-brand-200 hover:bg-white/10" aria-label="Sair">
@@ -75,6 +81,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
         <main className="flex-1 pb-24 lg:pb-0">{children}</main>
       </div>
+
+      <AlertaLeadNovo usuarioId={profile.id} isAdmin={isAdmin} />
 
       {/* Barra inferior (celular) */}
       <NavInferior isAdmin={isAdmin} />
