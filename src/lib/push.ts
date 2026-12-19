@@ -13,19 +13,40 @@ export interface AvisoPush {
 }
 
 let configurado: boolean | null = null;
+let erroConfig: string | null = null;
+
+/** Motivo de as notificações não estarem configuradas (para mostrar na tela). */
+export function erroConfiguracaoPush(): string | null {
+  pushConfigurado();
+  return erroConfig;
+}
 
 export function pushConfigurado(): boolean {
   if (configurado !== null) return configurado;
-  const publica = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-  const privada = process.env.VAPID_PRIVATE_KEY;
+  const publica = (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "").trim();
+  const privada = (process.env.VAPID_PRIVATE_KEY || "").trim();
   if (!publica || !privada) {
+    erroConfig = "As chaves NEXT_PUBLIC_VAPID_PUBLIC_KEY e VAPID_PRIVATE_KEY não estão na Vercel (ou falta o Redeploy).";
     configurado = false;
     return false;
   }
-  const contato = process.env.VAPID_SUBJECT || "mailto:contato@imobiliariaprospera.com.br";
-  webpush.setVapidDetails(contato.startsWith("mailto:") || contato.startsWith("https://") ? contato : `mailto:${contato}`, publica, privada);
-  configurado = true;
-  return true;
+  let contato = (process.env.VAPID_SUBJECT || "").trim();
+  if (!/^mailto:[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contato) && !/^https:\/\//.test(contato)) {
+    contato = "mailto:contato@imobiliariaprospera.com.br";
+  }
+  try {
+    webpush.setVapidDetails(contato, publica, privada);
+    configurado = true;
+    erroConfig = null;
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    console.error("[push] chaves inválidas:", msg);
+    erroConfig = msg.toLowerCase().includes("public")
+      ? "A chave NEXT_PUBLIC_VAPID_PUBLIC_KEY está inválida. Confira se não foi trocada com a privada ou colada com espaço."
+      : "A chave VAPID_PRIVATE_KEY está inválida. Confira se não foi trocada com a pública ou colada com espaço.";
+    configurado = false;
+  }
+  return configurado;
 }
 
 /**

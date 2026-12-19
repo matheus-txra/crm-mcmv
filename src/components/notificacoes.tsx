@@ -82,7 +82,8 @@ function useNotificacoes() {
         const r = await salvarInscricao(json, navigator.userAgent);
         if (!r.ok) throw new Error(r.erro);
         setEstado("ativado");
-        await enviarTeste();
+        const t = await enviarTeste();
+        if (!t.ok) setErro(t.erro ?? "Ativado, mas o teste falhou.");
       } catch (e) {
         setErro(e instanceof Error ? e.message : "Não foi possível ativar.");
       }
@@ -90,11 +91,15 @@ function useNotificacoes() {
 
   const desativar = () =>
     iniciar(async () => {
-      const reg = await navigator.serviceWorker.getRegistration();
-      const insc = await reg?.pushManager.getSubscription();
-      if (insc) {
-        await removerInscricao(insc.endpoint);
-        await insc.unsubscribe();
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        const insc = await reg?.pushManager.getSubscription();
+        if (insc) {
+          await removerInscricao(insc.endpoint);
+          await insc.unsubscribe();
+        }
+      } catch {
+        // segue mesmo se falhar
       }
       setEstado("desativado");
     });
@@ -102,8 +107,12 @@ function useNotificacoes() {
   const testar = () =>
     iniciar(async () => {
       setErro(null);
-      const r = await enviarTeste();
-      if (!r.ok) setErro(r.erro ?? "Falha no teste.");
+      try {
+        const r = await enviarTeste();
+        if (!r.ok) setErro(r.erro ?? "Falha no teste.");
+      } catch {
+        setErro("Erro no servidor ao enviar o teste. Tente de novo em instantes.");
+      }
     });
 
   return { estado, erro, pendente, ativar, desativar, testar };

@@ -3,7 +3,7 @@
 import webpush from "web-push";
 import { getUsuarioAtual } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { enviarPush, pushConfigurado } from "@/lib/push";
+import { enviarPush, erroConfiguracaoPush, pushConfigurado } from "@/lib/push";
 import { appUrl } from "@/lib/utils";
 
 export interface InscricaoPush {
@@ -29,7 +29,13 @@ export async function salvarInscricao(inscricao: InscricaoPush, userAgent: strin
     },
     { onConflict: "endpoint" }
   );
-  if (error) return { ok: false, erro: error.message };
+  if (error) {
+    const semTabela = error.code === "42P01" || error.message.includes("push_inscricoes");
+    return {
+      ok: false,
+      erro: semTabela ? "Falta criar a tabela de notificações: rode o arquivo notificacoes.sql no Supabase." : error.message,
+    };
+  }
   return { ok: true };
 }
 
@@ -42,7 +48,7 @@ export async function removerInscricao(endpoint: string) {
 
 export async function enviarTeste() {
   const { user, profile } = await getUsuarioAtual();
-  if (!pushConfigurado()) return { ok: false, erro: "As chaves de notificação ainda não foram configuradas na Vercel." };
+  if (!pushConfigurado()) return { ok: false, erro: erroConfiguracaoPush() ?? "Notificações não configuradas." };
   const n = await enviarPush([user.id], {
     titulo: "🔔 Notificações ativadas",
     corpo: `Tudo certo, ${profile.nome.split(" ")[0]}! Você vai ser avisado quando chegar lead novo.`,
