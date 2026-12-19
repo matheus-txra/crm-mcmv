@@ -1,12 +1,13 @@
 # CRM MCMV — estrutura do projeto
 
-Legenda: **[P1]**, **[P2]** e **[P3]** já entregues · [P4] chega na próxima parte.
+Legenda: projeto completo (**[P1]** a **[P4]**). Guia de publicação e integrações: `GUIA-DEPLOY.md`.
 
 ```
 crm-mcmv/
 ├── .env.example                         [P1] modelo das variáveis de ambiente
 ├── .gitignore                           [P1]
 ├── ESTRUTURA.md                         [P1] este arquivo
+├── GUIA-DEPLOY.md                       **[P4]** publicação na Vercel e integrações
 ├── next.config.ts                       [P1]
 ├── package.json                         [P1]
 ├── postcss.config.mjs                   [P1] Tailwind CSS v4
@@ -49,10 +50,10 @@ crm-mcmv/
     │   │   ├── layout.tsx               **[P3]** menu lateral (desktop) e barra inferior (celular)
     │   │   ├── page.tsx                 **[P3]** dashboard
     │   │   ├── funil/page.tsx           **[P3]** kanban
-    │   │   ├── leads/page.tsx           [P4] lista com filtros
-    │   │   ├── leads/[id]/page.tsx      [P4] detalhes, conversa e notas
-    │   │   └── configuracoes/page.tsx   [P4] roleta e IA (só gestor)
-    │   ├── actions/                     **[P3]**/[P4] server actions (assumir, mover etapa, notas, config)
+    │   │   ├── leads/page.tsx           **[P4]** lista com filtros
+    │   │   ├── leads/[id]/page.tsx      **[P4]** detalhes, conversa e notas
+    │   │   └── configuracoes/page.tsx   **[P4]** roleta e IA (só gestor)
+    │   ├── actions/                     **[P3]**/**[P4]** server actions (assumir, mover etapa, notas, config)
     │   └── api/
     │       ├── webhooks/meta/route.ts       **[P2]**
     │       ├── webhooks/whatsapp/route.ts   **[P2]**
@@ -60,6 +61,8 @@ crm-mcmv/
     │
     └── components/
         ├── nav.tsx                      **[P3]** menus (lateral e barra inferior)
+        ├── config/config-components.tsx **[P4]** IA, roleta, corretores, empreendimentos
+        ├── lead/lead-components.tsx     **[P4]** ações, conversa, dados MCMV e notas
         └── kanban/kanban-board.tsx      **[P3]** quadro do funil em tempo real
 ```
 
