@@ -1,6 +1,6 @@
 # CRM MCMV — estrutura do projeto
 
-Legenda: **[P1]** e **[P2]** já entregues · [P3] [P4] chegam nas próximas partes.
+Legenda: **[P1]**, **[P2]** e **[P3]** já entregues · [P4] chega na próxima parte.
 
 ```
 crm-mcmv/
@@ -15,6 +15,7 @@ crm-mcmv/
 │
 ├── public/
 │   ├── manifest.json                    [P1] PWA (instalar no celular)
+│   ├── brand/                           **[P3]** logos da Prospera (branca e verde)
 │   └── icons/
 │       ├── apple-touch-icon.png         [P1] ícone do iPhone
 │       ├── icon-192.png                 [P1]
@@ -41,23 +42,25 @@ crm-mcmv/
     │   └── utils.ts                     **[P2]** telefone, moeda, datas, labels das etapas
     │
     ├── app/
-    │   ├── layout.tsx                   [P3] metadados do PWA, fonte, tema
-    │   ├── globals.css                  [P3]
-    │   ├── login/page.tsx               [P3]
+    │   ├── layout.tsx                   **[P3]** metadados do PWA, fonte, tema
+    │   ├── globals.css                  **[P3]**
+    │   ├── login/page.tsx               **[P3]**
     │   ├── (app)/
-    │   │   ├── layout.tsx               [P3] menu lateral (desktop) e barra inferior (celular)
-    │   │   ├── page.tsx                 [P3] dashboard
-    │   │   ├── funil/page.tsx           [P3] kanban
+    │   │   ├── layout.tsx               **[P3]** menu lateral (desktop) e barra inferior (celular)
+    │   │   ├── page.tsx                 **[P3]** dashboard
+    │   │   ├── funil/page.tsx           **[P3]** kanban
     │   │   ├── leads/page.tsx           [P4] lista com filtros
     │   │   ├── leads/[id]/page.tsx      [P4] detalhes, conversa e notas
     │   │   └── configuracoes/page.tsx   [P4] roleta e IA (só gestor)
-    │   ├── actions/                     [P3/P4] server actions (assumir, mover etapa, notas, config)
+    │   ├── actions/                     **[P3]**/[P4] server actions (assumir, mover etapa, notas, config)
     │   └── api/
     │       ├── webhooks/meta/route.ts       **[P2]**
     │       ├── webhooks/whatsapp/route.ts   **[P2]**
     │       └── cron/verificar-roleta/route.ts **[P2]**
     │
-    └── components/                      [P3/P4] cards, kanban, filtros, badges, etc.
+    └── components/
+        ├── nav.tsx                      **[P3]** menus (lateral e barra inferior)
+        └── kanban/kanban-board.tsx      **[P3]** quadro do funil em tempo real
 ```
 
 ## O que o banco já faz sozinho (Parte 1)

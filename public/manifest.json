@@ -1,6 +1,6 @@
 {
-  "name": "CRM MCMV — Imobiliária",
-  "short_name": "CRM MCMV",
+  "name": "CRM Prospera — Imobiliária Prospera",
+  "short_name": "CRM Prospera",
   "description": "Gestão de leads do Minha Casa Minha Vida: funil, roleta de corretores e triagem por IA no WhatsApp.",
   "lang": "pt-BR",
   "dir": "ltr",
@@ -8,11 +8,17 @@
   "scope": "/",
   "id": "/",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "portrait",
-  "background_color": "#ffffff",
-  "theme_color": "#0f766e",
-  "categories": ["business", "productivity"],
+  "background_color": "#233A30",
+  "theme_color": "#233A30",
+  "categories": [
+    "business",
+    "productivity"
+  ],
   "icons": [
     {
       "src": "/icons/icon-192.png",
@@ -38,13 +44,23 @@
       "name": "Funil",
       "short_name": "Funil",
       "url": "/funil",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     },
     {
       "name": "Leads",
       "short_name": "Leads",
       "url": "/leads",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }
