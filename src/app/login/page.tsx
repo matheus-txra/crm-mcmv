@@ -38,7 +38,12 @@ export default async function LoginPage({
           <FormLogin next={next ?? "/"} />
         </div>
 
-        <p className="mt-6 text-center text-xs text-brand-200">Minha Casa Minha Vida · Porto Alegre e região</p>
+        <p className="mt-6 text-center text-xs text-brand-200">
+          Minha Casa Minha Vida · Porto Alegre e região ·{" "}
+          <a href="/imobiliaria" className="underline hover:text-white">
+            Site da imobiliária
+          </a>
+        </p>
       </div>
     </main>
   );

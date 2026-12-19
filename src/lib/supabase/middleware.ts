@@ -1,7 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const ROTAS_PUBLICAS = ["/login", "/privacidade"];
+const ROTAS_PUBLICAS = ["/login", "/privacidade", "/imobiliaria"];
 
 /** Renova a sessão a cada requisição e protege as telas do CRM. */
 export async function updateSession(request: NextRequest) {
@@ -30,6 +30,14 @@ export async function updateSession(request: NextRequest) {
 
   const path = request.nextUrl.pathname;
   const publica = ROTAS_PUBLICAS.some((r) => path === r || path.startsWith(`${r}/`));
+
+  // visitante abrindo o endereço principal vê o site da imobiliária
+  if (!user && path === "/") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/imobiliaria";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
 
   if (!user && !publica) {
     const url = request.nextUrl.clone();

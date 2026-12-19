@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -27,8 +28,11 @@ export async function createClient() {
   );
 }
 
-/** Usuário logado + perfil. Redireciona para /login se não houver sessão. */
-export async function getUsuarioAtual() {
+/**
+ * Usuário logado + perfil. Redireciona para /login se não houver sessão.
+ * cache(): menu e página compartilham a mesma consulta na mesma requisição.
+ */
+export const getUsuarioAtual = cache(async function getUsuarioAtual() {
   const supabase = await createClient();
   // getClaims confere o login localmente (sem ir ao servidor do Supabase a cada tela)
   const { data: dadosLogin } = await supabase.auth.getClaims();
@@ -44,4 +48,5 @@ export async function getUsuarioAtual() {
   }
 
   return { supabase, user, profile: profile as Profile, isAdmin: (profile as Profile).role === "admin" };
-}
+});
+

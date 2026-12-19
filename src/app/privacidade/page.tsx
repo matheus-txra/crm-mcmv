@@ -7,7 +7,7 @@ export const metadata: Metadata = {
 };
 
 const EMPRESA = "Imobiliária Prospera";
-const CONTATO = process.env.NEXT_PUBLIC_CONTATO_EMAIL;
+const CONTATO = process.env.NEXT_PUBLIC_CONTATO_EMAIL || "prosperaimobrs@gmail.com";
 
 export default function PrivacidadePage() {
   return (
@@ -97,7 +97,22 @@ export default function PrivacidadePage() {
           controle de permissões por corretor e conexões criptografadas.
         </p>
 
-        <p className="pt-6 text-sm text-slate-500">{EMPRESA} · Porto Alegre e região metropolitana — RS</p>
+        <h2 className="pt-2 text-lg font-semibold text-slate-900">8. Controlador dos dados</h2>
+        <p>
+          M. TEIXEIRA DA SILVA LTDA (Imobiliária Prospera), CNPJ 67.020.360/0001-26, CRECI 84435F. Av. Centenário, 585 —
+          Torre 1, Sala 1001, Passo das Pedras, Gravataí — RS. Contato:{" "}
+          <a href="mailto:prosperaimobrs@gmail.com" className="font-medium text-brand-600 underline">
+            prosperaimobrs@gmail.com
+          </a>
+          .
+        </p>
+
+        <p className="pt-6 text-sm text-slate-500">
+          {EMPRESA} · Porto Alegre e região metropolitana — RS ·{" "}
+          <a href="/imobiliaria" className="underline">
+            Site
+          </a>
+        </p>
       </article>
     </main>
   );

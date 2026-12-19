@@ -14,7 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     .join("");
 
   return (
-    <div className="flex min-h-dvh">
+    <div className="flex min-h-dvh bg-slate-50">
       {/* Menu lateral (computador) */}
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col bg-brand-700 text-white lg:flex">
         <div className="px-5 pb-6 pt-6">
@@ -57,7 +57,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col bg-slate-50">
         {/* Topo (celular) */}
         <header className="sticky top-0 z-30 flex items-center justify-between bg-brand-700 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] text-white lg:hidden">
           <Image

@@ -24,13 +24,18 @@
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 }
 
+/*
+ * O fundo da página é o verde da marca: é ele que o iPhone mostra
+ * atrás da barra de status (hora, bateria) e ao puxar a tela para baixo.
+ * A área de conteúdo do CRM tem o próprio fundo claro.
+ */
 html,
 body {
   height: 100%;
+  background: var(--color-brand-700);
 }
 
 body {
-  background: var(--color-slate-50);
   color: var(--color-slate-900);
   -webkit-tap-highlight-color: transparent;
 }
