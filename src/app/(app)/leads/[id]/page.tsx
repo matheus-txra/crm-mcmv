@@ -136,7 +136,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           {/* Origem */}
           <Bloco icone={<Megaphone className="h-4 w-4" />} titulo="Origem">
             <dl className="space-y-1.5 text-sm">
-              <Linha rotulo="Origem" valor={lead.origem === "meta_ads" ? "Meta Ads" : lead.origem === "whatsapp" ? "WhatsApp" : lead.origem} />
+              <Linha rotulo="Origem" valor={lead.origem === "meta_ads" ? "Meta Ads" : lead.origem === "meta_teste" ? "Teste da Meta" : lead.origem === "whatsapp" ? "WhatsApp" : lead.origem} />
               <Linha rotulo="Campanha" valor={lead.meta_campaign_name} />
               <Linha rotulo="Anúncio" valor={lead.meta_ad_name} />
               <Linha rotulo="Empreendimento" valor={lead.empreendimento?.nome} />

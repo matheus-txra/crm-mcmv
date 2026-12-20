@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { assinaturaMetaValida, buscarLeadMeta } from "@/lib/meta";
 import { distribuirLead, enviarPrimeiraMensagemIA } from "@/lib/roleta";
 import { enviarTexto } from "@/lib/whatsapp";
+import { enviarPush, idsGestores } from "@/lib/push";
 import { appUrl, formatarTelefone, normalizarTelefone } from "@/lib/utils";
 import type { Lead } from "@/types/database";
 
@@ -86,13 +87,30 @@ async function processarLead(ev: EventoLeadgen) {
 
   // 2) Dados completos na Graph API
   const dados = await buscarLeadMeta(ev.leadgenId, ev);
-  const telefone = normalizarTelefone(dados.telefone);
+
+  // Leads da ferramenta de teste da Meta vêm com textos fictícios
+  // ("<test lead: dummy data for phone_number>"). Eles entram no CRM
+  // marcados como teste, com um telefone fictício único, e a IA não é acionada.
+  const ehTeste = Object.values(dados.respostas).some((v) => /test lead|dummy data/i.test(v));
+  let telefone = normalizarTelefone(dados.telefone);
+  if (!telefone && ehTeste) {
+    telefone = "5500" + ev.leadgenId.replace(/\D/g, "").slice(-9).padStart(9, "0");
+    dados.nome = "Lead de teste (Meta)";
+    dados.email = null;
+    dados.cidade = dados.cidade && !/dummy data/i.test(dados.cidade) ? dados.cidade : null;
+  }
+
   if (!telefone) {
     console.warn("[meta] lead sem telefone válido", ev.leadgenId, dados.telefone);
+    const aviso = `Lead da Meta sem telefone válido. Nome: ${dados.nome ?? "—"} · Telefone informado: ${dados.telefone ?? "—"}`;
+    await enviarPush(await idsGestores(), {
+      titulo: "⚠️ Lead sem telefone válido",
+      corpo: aviso,
+      url: appUrl("/leads"),
+      tag: `sem-telefone-${ev.leadgenId}`,
+    });
     const admin = process.env.ADMIN_WHATSAPP;
-    if (admin) {
-      await enviarTexto(admin, `⚠️ Lead da Meta sem telefone válido.\nNome: ${dados.nome ?? "—"}\nTelefone informado: ${dados.telefone ?? "—"}\nID: ${ev.leadgenId}`);
-    }
+    if (admin) await enviarTexto(admin, `⚠️ ${aviso}\nID: ${ev.leadgenId}`);
     return;
   }
 
@@ -146,7 +164,7 @@ async function processarLead(ev: EventoLeadgen) {
       telefone,
       email: dados.email,
       cidade: dados.cidade,
-      origem: "meta_ads",
+      origem: ehTeste ? "meta_teste" : "meta_ads",
       meta_leadgen_id: ev.leadgenId,
       meta_form_id: dados.formId,
       meta_page_id: dados.pageId,
@@ -156,7 +174,7 @@ async function processarLead(ev: EventoLeadgen) {
       meta_dados_brutos: { respostas: dados.respostas, bruto: dados.bruto },
       empreendimento_id: empreendimentoId,
       etapa: "novo_lead",
-      ia_ativa: true,
+      ia_ativa: !ehTeste,
     })
     .select("id")
     .single();
@@ -177,5 +195,5 @@ async function processarLead(ev: EventoLeadgen) {
   await distribuirLead(novo.id, "atribuicao");
 
   // 7) Primeira mensagem da IA com atraso humanizado
-  await enviarPrimeiraMensagemIA(novo.id);
+  if (!ehTeste) await enviarPrimeiraMensagemIA(novo.id);
 }
