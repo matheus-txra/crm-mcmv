@@ -10,6 +10,10 @@ export interface AvisoPush {
   tag?: string;
   /** Fica na tela até a pessoa tocar (bom para lead novo). */
   insistente?: boolean;
+  /** Botões da notificação (Android/Windows; o iPhone não mostra botões). */
+  acoes?: { action: string; title: string }[];
+  /** Dados extras para o service worker (ex.: id do lead). */
+  dados?: Record<string, string>;
 }
 
 let configurado: boolean | null = null;
@@ -68,6 +72,8 @@ export async function enviarPush(userIds: (string | null | undefined)[], aviso: 
       url: aviso.url,
       tag: aviso.tag,
       requireInteraction: aviso.insistente ?? false,
+      actions: aviso.acoes ?? [],
+      extra: aviso.dados ?? {},
     });
 
     let enviados = 0;

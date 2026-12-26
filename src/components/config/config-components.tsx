@@ -6,6 +6,8 @@ import {
   ArrowUp,
   Check,
   Copy,
+  Globe,
+  ImagePlus,
   KeyRound,
   Loader2,
   Pause,
@@ -13,6 +15,8 @@ import {
   Play,
   Plus,
   Power,
+  Star,
+  Trash2,
   UserPlus,
 } from "lucide-react";
 import {
@@ -20,7 +24,10 @@ import {
   alternarIAGlobal,
   atualizarCorretor,
   criarCorretor,
+  definirCapaEmpreendimento,
+  enviarFotoEmpreendimento,
   moverNaFila,
+  removerFotoEmpreendimento,
   redefinirSenha,
   salvarConfiguracoes,
   salvarEmpreendimento,
@@ -318,7 +325,14 @@ export function ListaEmpreendimentos({ empreendimentos }: { empreendimentos: Emp
         <li key={e.id} className={cn("p-3", !e.ativo && "opacity-60")}>
           <div className="flex flex-wrap items-center gap-2">
             <div className="min-w-0 flex-1">
-              <p className="font-medium text-slate-900">{e.nome}</p>
+              <p className="flex items-center gap-1.5 font-medium text-slate-900">
+                {e.nome}
+                {e.mostrar_no_site && e.ativo && (
+                  <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700">
+                    <Globe className="h-3 w-3" /> No site
+                  </span>
+                )}
+              </p>
               <p className="text-xs text-slate-500">
                 {[e.bairro, e.cidade].filter(Boolean).join(", ")}
                 {e.valor_min || e.valor_max ? ` · ${formatarMoeda(e.valor_min)} a ${formatarMoeda(e.valor_max)}` : ""}
@@ -333,7 +347,12 @@ export function ListaEmpreendimentos({ empreendimentos }: { empreendimentos: Emp
               {e.ativo ? "Desativar" : "Ativar"}
             </button>
           </div>
-          {editando === e.id && <FormEmpreendimento empreendimento={e} aoSalvar={() => setEditando(null)} />}
+          {editando === e.id && (
+            <>
+              <FormEmpreendimento empreendimento={e} aoSalvar={() => setEditando(null)} />
+              <FotosEmpreendimento id={e.id} fotos={e.fotos} />
+            </>
+          )}
         </li>
       ))}
     </ul>
@@ -377,7 +396,7 @@ export function FormEmpreendimento({
         <input name="cidade" placeholder="Cidade" defaultValue={e?.cidade} className={inputCls} required />
         <input name="bairro" placeholder="Bairro" defaultValue={e?.bairro ?? ""} className={inputCls} />
         <input name="construtora" placeholder="Construtora" defaultValue={e?.construtora ?? ""} className={inputCls} />
-        <input name="valor_min" placeholder="Valor mínimo (R$)" defaultValue={e?.valor_min ?? ""} className={inputCls} inputMode="numeric" />
+        <input name="valor_min" placeholder="Valor a partir de (R$)" defaultValue={e?.valor_min ?? ""} className={inputCls} inputMode="numeric" />
         <input name="valor_max" placeholder="Valor máximo (R$)" defaultValue={e?.valor_max ?? ""} className={inputCls} inputMode="numeric" />
       </div>
       <fieldset>
@@ -391,6 +410,29 @@ export function FormEmpreendimento({
           ))}
         </div>
       </fieldset>
+      <div className="space-y-3 rounded-lg bg-white p-3 ring-1 ring-slate-200">
+        <label className="flex items-center gap-2 text-sm font-medium text-slate-800">
+          <input type="checkbox" name="mostrar_no_site" defaultChecked={e?.mostrar_no_site} className="h-4 w-4 accent-brand-700" />
+          <Globe className="h-4 w-4 text-brand-600" /> Mostrar no site
+        </label>
+        <input name="quartos" placeholder="Quartos (ex.: 2 dormitórios)" defaultValue={e?.quartos ?? ""} className={inputCls} />
+        <textarea
+          name="descricao"
+          rows={2}
+          maxLength={600}
+          placeholder="Descrição curta para o site"
+          defaultValue={e?.descricao ?? ""}
+          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
+        />
+        <textarea
+          name="destaques"
+          rows={3}
+          placeholder={"Destaques (um por linha)\nEx.: Piscina\nSalão de festas"}
+          defaultValue={e?.destaques.join("\n") ?? ""}
+          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
+        />
+        {!e && <p className="text-xs text-slate-500">Depois de salvar, clique no lápis do empreendimento para adicionar as fotos.</p>}
+      </div>
       <label className="block">
         <span className="mb-1 block text-sm font-medium text-slate-700">IDs dos formulários da Meta (opcional)</span>
         <input name="meta_form_ids" placeholder="Separe por vírgula" defaultValue={e?.meta_form_ids.join(", ")} className={inputCls} />
@@ -407,6 +449,96 @@ export function FormEmpreendimento({
         )}
       </div>
     </form>
+  );
+}
+
+/** Reduz a foto no navegador (lado maior 1600 px, JPEG) antes de enviar. */
+async function reduzirFoto(arquivo: File): Promise<Blob> {
+  const bitmap = await createImageBitmap(arquivo);
+  const escala = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * escala);
+  canvas.height = Math.round(bitmap.height * escala);
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return new Promise((ok, falha) => canvas.toBlob((b) => (b ? ok(b) : falha(new Error("Falha ao reduzir a foto."))), "image/jpeg", 0.82));
+}
+
+export function FotosEmpreendimento({ id, fotos }: { id: string; fotos: string[] }) {
+  const [enviando, setEnviando] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [pendente, iniciar] = useTransition();
+  const input = useRef<HTMLInputElement>(null);
+
+  async function enviar(lista: FileList | null) {
+    if (!lista?.length) return;
+    setErro(null);
+    const arquivos = Array.from(lista);
+    for (let i = 0; i < arquivos.length; i++) {
+      setEnviando(`Enviando ${i + 1} de ${arquivos.length}…`);
+      try {
+        const blob = await reduzirFoto(arquivos[i]);
+        const fd = new FormData();
+        fd.append("foto", new File([blob], "foto.jpg", { type: "image/jpeg" }));
+        const r = await enviarFotoEmpreendimento(id, fd);
+        if (!r.ok) {
+          setErro(r.erro ?? "Erro ao enviar.");
+          break;
+        }
+      } catch (e) {
+        setErro(e instanceof Error ? e.message : "Erro ao enviar.");
+        break;
+      }
+    }
+    setEnviando(null);
+    if (input.current) input.current.value = "";
+  }
+
+  return (
+    <div className="mt-3 space-y-3 rounded-lg bg-slate-50 p-4 ring-1 ring-slate-200">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-slate-900">Fotos para o site</p>
+        <label className={cn(botaoSecundario, "cursor-pointer", enviando && "pointer-events-none opacity-60")}>
+          {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
+          {enviando ?? "Adicionar fotos"}
+          <input ref={input} type="file" accept="image/*" multiple className="hidden" onChange={(ev) => enviar(ev.target.files)} />
+        </label>
+      </div>
+      {fotos.length === 0 ? (
+        <p className="text-xs text-slate-500">Nenhuma foto ainda. A primeira foto vira a capa no site.</p>
+      ) : (
+        <ul className={cn("grid grid-cols-3 gap-2 sm:grid-cols-4", pendente && "opacity-60")}>
+          {fotos.map((url, i) => (
+            <li key={url} className="group relative overflow-hidden rounded-lg ring-1 ring-slate-200">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={url} alt="" className="aspect-[4/3] w-full object-cover" />
+              {i === 0 && <span className="absolute left-1 top-1 rounded bg-brand-700 px-1.5 py-0.5 text-[10px] font-semibold text-white">Capa</span>}
+              <div className="absolute inset-x-0 bottom-0 flex justify-end gap-1 bg-gradient-to-t from-black/60 p-1">
+                {i > 0 && (
+                  <button
+                    title="Usar como capa"
+                    onClick={() => iniciar(async () => void (await definirCapaEmpreendimento(id, url)))}
+                    className="rounded bg-white/90 p-1 text-slate-700 hover:bg-white"
+                  >
+                    <Star className="h-3.5 w-3.5" />
+                  </button>
+                )}
+                <button
+                  title="Remover foto"
+                  onClick={() => {
+                    if (window.confirm("Remover esta foto?")) iniciar(async () => void (await removerFotoEmpreendimento(id, url)));
+                  }}
+                  className="rounded bg-white/90 p-1 text-red-600 hover:bg-white"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {erro && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
+    </div>
   );
 }
 

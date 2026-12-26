@@ -21,6 +21,8 @@ function revalidar() {
   revalidatePath("/configuracoes");
   revalidatePath("/");
   revalidatePath("/funil");
+  revalidatePath("/imobiliaria");
+  revalidatePath("/imobiliaria/empreendimentos");
 }
 
 // ---------------------------------------------------------------------
@@ -204,6 +206,14 @@ export async function salvarEmpreendimento(_e: EstadoForm, fd: FormData): Promis
       valor_max: num("valor_max"),
       faixas_mcmv: faixas,
       meta_form_ids: formularios,
+      quartos: String(fd.get("quartos") || "").trim() || null,
+      descricao: String(fd.get("descricao") || "").trim().slice(0, 600) || null,
+      destaques: String(fd.get("destaques") || "")
+        .split("\n")
+        .map((d) => d.replace(/^[-•*\s]+/, "").trim())
+        .filter(Boolean)
+        .slice(0, 8),
+      mostrar_no_site: fd.get("mostrar_no_site") === "on",
     };
 
     const { error } = id
@@ -224,4 +234,76 @@ export async function alternarEmpreendimento(id: string, ativo: boolean) {
   const { error } = await supabase.from("empreendimentos").update({ ativo }).eq("id", id);
   if (error) throw new Error(error.message);
   revalidar();
+}
+
+// ---------------------------------------------------------------------
+// Fotos dos empreendimentos (site)
+// ---------------------------------------------------------------------
+
+const BUCKET = "empreendimentos";
+
+async function fotosAtuais(id: string) {
+  const db = createAdminClient();
+  const { data } = await db.from("empreendimentos").select("fotos").eq("id", id).single();
+  return { db, fotos: ((data?.fotos as string[] | null) ?? []).slice() };
+}
+
+/** Recebe uma foto (já reduzida no navegador) e adiciona ao empreendimento. */
+export async function enviarFotoEmpreendimento(id: string, fd: FormData): Promise<{ ok: boolean; erro?: string }> {
+  try {
+    await exigirAdmin();
+    const arquivo = fd.get("foto");
+    if (!(arquivo instanceof File) || arquivo.size === 0) return { ok: false, erro: "Escolha uma foto." };
+    if (arquivo.size > 4 * 1024 * 1024) return { ok: false, erro: "Foto muito grande (máx. 4 MB)." };
+    if (!arquivo.type.startsWith("image/")) return { ok: false, erro: "O arquivo precisa ser uma imagem." };
+
+    const { db, fotos } = await fotosAtuais(id);
+    if (fotos.length >= 12) return { ok: false, erro: "Limite de 12 fotos por empreendimento." };
+
+    const ext = arquivo.type === "image/png" ? "png" : arquivo.type === "image/webp" ? "webp" : "jpg";
+    const caminho = `${id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const { error: erroEnvio } = await db.storage
+      .from(BUCKET)
+      .upload(caminho, Buffer.from(await arquivo.arrayBuffer()), { contentType: arquivo.type, cacheControl: "31536000" });
+    if (erroEnvio) return { ok: false, erro: erroEnvio.message };
+
+    const url = db.storage.from(BUCKET).getPublicUrl(caminho).data.publicUrl;
+    const { error } = await db.from("empreendimentos").update({ fotos: [...fotos, url] }).eq("id", id);
+    if (error) return { ok: false, erro: error.message };
+    revalidar();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, erro: e instanceof Error ? e.message : "Erro ao enviar a foto." };
+  }
+}
+
+export async function removerFotoEmpreendimento(id: string, url: string): Promise<{ ok: boolean; erro?: string }> {
+  try {
+    await exigirAdmin();
+    const { db, fotos } = await fotosAtuais(id);
+    const marcador = `/object/public/${BUCKET}/`;
+    const i = url.indexOf(marcador);
+    if (i >= 0) await db.storage.from(BUCKET).remove([decodeURIComponent(url.slice(i + marcador.length))]);
+    const { error } = await db.from("empreendimentos").update({ fotos: fotos.filter((f) => f !== url) }).eq("id", id);
+    if (error) return { ok: false, erro: error.message };
+    revalidar();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, erro: e instanceof Error ? e.message : "Erro ao remover." };
+  }
+}
+
+/** Coloca a foto como capa (primeira da lista). */
+export async function definirCapaEmpreendimento(id: string, url: string): Promise<{ ok: boolean; erro?: string }> {
+  try {
+    await exigirAdmin();
+    const { db, fotos } = await fotosAtuais(id);
+    if (!fotos.includes(url)) return { ok: false, erro: "Foto não encontrada." };
+    const { error } = await db.from("empreendimentos").update({ fotos: [url, ...fotos.filter((f) => f !== url)] }).eq("id", id);
+    if (error) return { ok: false, erro: error.message };
+    revalidar();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, erro: e instanceof Error ? e.message : "Erro ao salvar." };
+  }
 }

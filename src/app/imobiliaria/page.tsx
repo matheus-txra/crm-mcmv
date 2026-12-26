@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import Image from "next/image";
-import Link from "next/link";
 import {
   BadgeCheck,
   Building2,
@@ -16,38 +14,15 @@ import {
   ShieldCheck,
   UserRound,
 } from "lucide-react";
+import { EMPRESA, EQUIPE, linkWhatsEmpresa } from "@/lib/empresa";
+import { empreendimentosDoSite } from "@/lib/empreendimentos-site";
+import { BotaoWhatsappFlutuante } from "@/components/site/botao-whatsapp";
+import { MosaicoEntregas } from "@/components/site/mosaico-entregas";
+import { RodapeSite, TopoSite } from "@/components/site/estrutura";
 
-// Dados oficiais da empresa (iguais ao cartão CNPJ)
-const EMPRESA = {
-  nomeFantasia: "Imobiliária Prospera",
-  razaoSocial: "M. TEIXEIRA DA SILVA LTDA",
-  cnpj: "67.020.360/0001-26",
-  creci: "84435F",
-  endereco: "Av. Centenário, 585 — Torre 1, Sala 1001",
-  bairroCidade: "Passo das Pedras, Gravataí — RS",
-  telefone: "(51) 99912-7779",
-  whatsapp: "5551999127779",
-  email: "prosperaimobrs@gmail.com",
-  instagram: "https://www.instagram.com/prosperaimoveisrs",
-  instagramUsuario: "@prosperaimoveisrs",
-  cidades: [
-    "Porto Alegre",
-    "Canoas",
-    "Alvorada",
-    "Gravataí",
-    "Cachoeirinha",
-    "Viamão",
-    "São Leopoldo",
-    "Novo Hamburgo",
-    "Sapucaia do Sul",
-    "Esteio",
-    "Guaíba",
-  ],
-};
+const linkWhats = linkWhatsEmpresa();
+export const revalidate = 300;
 
-const linkWhats = `https://wa.me/${EMPRESA.whatsapp}?text=${encodeURIComponent(
-  "Olá! Vim pelo site e quero saber mais sobre imóveis do Minha Casa Minha Vida."
-)}`;
 const linkMapa = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
   "Av. Centenário, 585, Passo das Pedras, Gravataí, RS"
 )}`;
@@ -79,30 +54,23 @@ const DIFERENCIAIS = [
   { icone: ShieldCheck, titulo: "Segurança e transparência", texto: "Imobiliária registrada no CRECI, com orientação clara sobre valores, prazos e documentos." },
 ];
 
-export default function SiteInstitucional() {
+export default async function SiteInstitucional() {
+  const temEmpreendimentos = (await empreendimentosDoSite()).length > 0;
+
   return (
     <div className="min-h-dvh bg-white text-slate-800">
-      {/* Topo */}
-      <header className="bg-brand-700 pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4">
-          <Image src="/brand/logo-horizontal-branco.png" alt={EMPRESA.nomeFantasia} width={518} height={152} className="h-auto w-36 sm:w-44" priority />
-          <nav className="flex items-center gap-2 text-sm">
-            <a href="#contato" className="hidden rounded-lg px-3 py-2 text-brand-100 hover:text-white sm:block">
-              Contato
-            </a>
-            <Link href="/login" className="rounded-lg border border-white/20 px-3 py-2 font-medium text-white hover:bg-white/10">
-              Área do corretor
-            </Link>
-          </nav>
-        </div>
+      {/* Topo com fotos das entregas de chaves */}
+      <header className="relative overflow-hidden bg-brand-700 pt-[env(safe-area-inset-top)]">
+        <MosaicoEntregas />
+        <TopoSite temEmpreendimentos={temEmpreendimentos} transparente />
 
-        {/* Destaque */}
-        <section className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:pb-24 sm:pt-14">
+        <section className="relative mx-auto max-w-6xl px-5 pb-20 pt-8 sm:pb-28 sm:pt-14">
           <p className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-accent-400">
             <BadgeCheck className="h-4 w-4" /> Minha Casa Minha Vida
           </p>
           <h1 className="max-w-2xl text-3xl font-bold leading-tight text-white sm:text-5xl">
-            Sua casa própria em <span className="text-accent-400">Porto Alegre e região</span>
+            Sua casa própria em <br className="hidden sm:block" />
+            <span className="text-accent-400">Porto Alegre e região</span>
           </h1>
           <p className="mt-4 max-w-xl text-base text-brand-100 sm:text-lg">
             A Imobiliária Prospera ajuda famílias a conquistar o primeiro imóvel pelo Minha Casa Minha Vida, do primeiro
@@ -112,12 +80,35 @@ export default function SiteInstitucional() {
             <a href={linkWhats} target="_blank" rel="noopener noreferrer" className="inline-flex h-12 items-center gap-2 rounded-xl bg-accent-500 px-6 font-semibold text-white shadow-lg hover:bg-accent-600">
               <MessageCircle className="h-5 w-5" /> Falar no WhatsApp
             </a>
-            <a href="#como-funciona" className="inline-flex h-12 items-center rounded-xl border border-white/25 px-6 font-medium text-white hover:bg-white/10">
-              Como funciona
+            <a
+              href={temEmpreendimentos ? "/imobiliaria/empreendimentos" : "#como-funciona"}
+              className="inline-flex h-12 items-center rounded-xl border border-white/25 bg-brand-700/40 px-6 font-medium text-white backdrop-blur-sm hover:bg-white/10"
+            >
+              {temEmpreendimentos ? "Ver empreendimentos" : "Como funciona"}
             </a>
           </div>
         </section>
+        <p className="absolute bottom-3 right-4 text-[11px] text-white/60">Entregas de chaves da Prospera</p>
       </header>
+
+      {/* Equipe */}
+      <section id="equipe" className="mx-auto max-w-6xl scroll-mt-6 px-5 pb-4 pt-16">
+        <p className="text-xs font-bold uppercase tracking-widest text-accent-600">Nossa equipe</p>
+        <h2 className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">Quem cuida do seu sonho</h2>
+        <p className="mt-2 max-w-xl text-slate-600">Pessoas de verdade, que acompanham você do primeiro contato até a entrega das chaves.</p>
+        <ul className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+          {EQUIPE.map((p) => (
+            <li key={p.nome} className="overflow-hidden rounded-2xl bg-brand-50 ring-1 ring-brand-100">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={p.foto} alt={p.nome} loading="lazy" className="aspect-square w-full object-cover" />
+              <div className="p-3 sm:p-4">
+                <h3 className="text-base font-semibold text-brand-700 sm:text-lg">{p.nome}</h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">{p.texto}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       {/* Como funciona */}
       <section id="como-funciona" className="mx-auto max-w-6xl scroll-mt-6 px-5 py-16">
@@ -217,25 +208,8 @@ export default function SiteInstitucional() {
         </div>
       </section>
 
-      {/* Rodapé */}
-      <footer className="bg-brand-900 px-5 py-6 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] text-xs text-brand-200">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <p>
-            © {new Date().getFullYear()} {EMPRESA.nomeFantasia} · {EMPRESA.razaoSocial} · CNPJ {EMPRESA.cnpj} · CRECI {EMPRESA.creci}
-          </p>
-          <div className="flex gap-4">
-            <a href={EMPRESA.instagram} target="_blank" rel="noopener noreferrer" className="hover:text-white">
-              Instagram
-            </a>
-            <Link href="/privacidade" className="hover:text-white">
-              Política de Privacidade
-            </Link>
-            <Link href="/login" className="hover:text-white">
-              Área do corretor
-            </Link>
-          </div>
-        </div>
-      </footer>
+      <RodapeSite />
+      <BotaoWhatsappFlutuante />
     </div>
   );
 }

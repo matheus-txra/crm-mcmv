@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Clock, History, Megaphone, MessageSquare, StickyNote, Wallet } from "lucide-react";
 import { getUsuarioAtual } from "@/lib/supabase/server";
 import { cn, formatarDataHora, formatarTelefone, labelEtapa, minutosRestantes } from "@/lib/utils";
+import { PainelAgendaLead } from "@/components/lead/agenda";
 import { AcoesLead, AtualizarAoVivo, Conversa, FormDadosLead, Notas } from "@/components/lead/lead-components";
 import type { Empreendimento, Lead, LeadHistorico, LeadMensagem, LeadNota, Profile } from "@/types/database";
 
@@ -21,8 +22,15 @@ const TEXTO_HISTORICO: Record<string, string> = {
   reatribuicao_manual: "Reatribuído pelo gestor",
 };
 
-export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function LeadPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ retorno?: string }>;
+}) {
   const { id } = await params;
+  const { retorno: abrirRetorno } = await searchParams;
   const { supabase, profile, isAdmin } = await getUsuarioAtual();
 
   const { data: leadData } = await supabase
@@ -33,14 +41,16 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   if (!leadData) notFound();
   const lead = leadData as Lead & { empreendimento: { nome: string } | null };
 
-  const [{ data: mensagens }, { data: notas }, { data: historico }, { data: empreendimentos }, { data: equipe }] =
+  const [{ data: mensagens }, { data: notas }, { data: historico }, { data: empreendimentos }, { data: equipe }, { data: cfg }] =
     await Promise.all([
       supabase.from("lead_mensagens").select("*").eq("lead_id", id).order("created_at", { ascending: true }).limit(300),
       supabase.from("lead_notas").select("*").eq("lead_id", id).order("created_at", { ascending: false }),
       supabase.from("lead_historico").select("*").eq("lead_id", id).order("created_at", { ascending: false }).limit(50),
       supabase.from("empreendimentos").select("id, nome, ativo").order("nome"),
       supabase.from("profiles").select("id, nome, role, ativo"),
+      supabase.from("configuracoes").select("ia_ativa_global").eq("id", 1).single(),
     ]);
+  const iaDisponivel = Boolean(cfg?.ia_ativa_global && process.env.WHATSAPP_API_URL && process.env.ANTHROPIC_API_KEY);
 
   const nomes = new Map((equipe ?? []).map((p) => [p.id as string, p.nome as string]));
   const corretores = ((equipe ?? []) as Pick<Profile, "id" | "nome" | "role" | "ativo">[]).filter(
@@ -90,6 +100,18 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           podeAssumir={lead.status_aceite === "pendente" && (isAdmin || lead.corretor_id === profile.id)}
           isAdmin={isAdmin}
           corretores={corretores.map((c) => ({ id: c.id, nome: c.nome }))}
+          iaDisponivel={iaDisponivel}
+        />
+
+        <PainelAgendaLead
+          leadId={lead.id}
+          nome={lead.nome}
+          visita={lead.visita_agendada_em}
+          local={lead.visita_local}
+          emVisita={lead.etapa === "visita_agendada"}
+          retorno={lead.retorno_em}
+          nota={lead.retorno_nota}
+          abrirRetornoAoCarregar={abrirRetorno === "1"}
         />
 
         {lead.etapa === "perdido" && lead.motivo_perda && (

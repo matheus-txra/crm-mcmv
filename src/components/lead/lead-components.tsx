@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState, useTransition } from "reac
 import { useRouter } from "next/navigation";
 import { Bot, BotOff, Hand, Loader2, MessageCircle, Send, Trash2, UserCog } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { ModalVisita } from "@/components/lead/agenda";
 import {
   adicionarNota,
   alternarIALead,
@@ -55,20 +56,25 @@ export function AcoesLead({
   podeAssumir,
   isAdmin,
   corretores,
+  iaDisponivel,
 }: {
   lead: Lead;
   podeAssumir: boolean;
   isAdmin: boolean;
   corretores: { id: string; nome: string }[];
+  iaDisponivel: boolean;
 }) {
+  const router = useRouter();
   const [pendente, iniciar] = useTransition();
   const [erro, setErro] = useState<string | null>(null);
+  const [modalVisita, setModalVisita] = useState(false);
 
   const executar = (fn: () => Promise<{ ok: boolean; erro?: string }>) =>
     iniciar(async () => {
       setErro(null);
       const r = await fn();
       if (!r.ok) setErro(r.erro ?? "Algo deu errado.");
+      else router.refresh();
     });
 
   const botao =
@@ -84,7 +90,7 @@ export function AcoesLead({
             className={cn(botao, "bg-accent-500 text-white hover:bg-accent-600")}
           >
             {pendente ? <Loader2 className="h-4 w-4 animate-spin" /> : <Hand className="h-4 w-4" />}
-            Assumir Atendimento
+            Assumir Lead
           </button>
         )}
 
@@ -97,6 +103,7 @@ export function AcoesLead({
           <MessageCircle className="h-4 w-4" /> Chamar no WhatsApp
         </a>
 
+        {(iaDisponivel || lead.ia_ativa) && (
         <button
           onClick={() => {
             if (!lead.ia_ativa && !window.confirm("Reativar a IA? Ela volta a responder este cliente no WhatsApp.")) return;
@@ -108,6 +115,7 @@ export function AcoesLead({
           {lead.ia_ativa ? <BotOff className="h-4 w-4" /> : <Bot className="h-4 w-4" />}
           {lead.ia_ativa ? "Desligar IA" : "Reativar IA"}
         </button>
+        )}
 
         <select
           value={lead.etapa}
@@ -122,6 +130,11 @@ export function AcoesLead({
                 return;
               }
               motivo = r;
+            }
+            if (etapa === "visita_agendada") {
+              e.target.value = lead.etapa;
+              setModalVisita(true);
+              return;
             }
             executar(() => moverEtapa(lead.id, etapa, motivo));
           }}
@@ -165,6 +178,15 @@ export function AcoesLead({
         )}
       </div>
       {erro && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
+      {modalVisita && (
+        <ModalVisita
+          leadId={lead.id}
+          nome={lead.nome}
+          visitaAtual={lead.visita_agendada_em}
+          localAtual={lead.visita_local}
+          onFechar={() => setModalVisita(false)}
+        />
+      )}
     </div>
   );
 }
@@ -235,14 +257,6 @@ function triValor(v: boolean | null) {
   return v === true ? "sim" : v === false ? "nao" : "";
 }
 
-function paraInputData(iso: string | null) {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const sp = new Date(d.toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${sp.getFullYear()}-${p(sp.getMonth() + 1)}-${p(sp.getDate())}T${p(sp.getHours())}:${p(sp.getMinutes())}`;
-}
-
 export function FormDadosLead({ lead, empreendimentos }: { lead: Lead; empreendimentos: { id: string; nome: string }[] }) {
   const [estado, acao, enviando] = useActionState(salvarDadosLead, inicial);
 
@@ -294,7 +308,6 @@ export function FormDadosLead({ lead, empreendimentos }: { lead: Lead; empreendi
         {campo("Cidade", <input name="cidade" defaultValue={lead.cidade ?? ""} className={inputCls} />)}
         {campo("E-mail", <input name="email" type="email" defaultValue={lead.email ?? ""} className={inputCls} />)}
       </div>
-      {campo("Visita agendada", <input name="visita_agendada_em" type="datetime-local" defaultValue={paraInputData(lead.visita_agendada_em)} className={inputCls} />)}
 
       {estado.msg && (
         <p className={cn("rounded-lg px-3 py-2 text-sm", estado.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700")}>{estado.msg}</p>

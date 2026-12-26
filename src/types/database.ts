@@ -60,6 +60,11 @@ export interface Empreendimento {
   valor_max: number | null;
   faixas_mcmv: number[];
   meta_form_ids: string[];
+  descricao: string | null;
+  quartos: string | null;
+  destaques: string[];
+  fotos: string[];
+  mostrar_no_site: boolean;
   ativo: boolean;
   created_at: string;
   updated_at: string;
@@ -106,6 +111,10 @@ export interface Lead {
 
   motivo_perda: string | null;
   visita_agendada_em: string | null;
+  visita_local: string | null;
+  retorno_em: string | null;
+  retorno_nota: string | null;
+  retorno_avisado_em: string | null;
 
   created_at: string;
   updated_at: string;

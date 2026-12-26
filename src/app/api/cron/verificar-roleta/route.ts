@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { distribuirLead } from "@/lib/roleta";
+import { enviarPush } from "@/lib/push";
+import { appUrl } from "@/lib/utils";
 import type { Lead } from "@/types/database";
 
 export const runtime = "nodejs";
@@ -27,7 +29,7 @@ export async function GET(req: NextRequest) {
 
   const db = createAdminClient();
   const inicio = Date.now();
-  const resultado = { repassados: 0, sem_alternativa: 0, sem_corretor_distribuidos: 0, erros: [] as string[] };
+  const resultado = { retornos_avisados: 0, repassados: 0, sem_alternativa: 0, sem_corretor_distribuidos: 0, erros: [] as string[] };
 
   // 1) Leads com prazo de aceite vencido → próximo corretor
   const { data: vencidos, error } = await db.rpc("leads_aceite_vencido", { p_limite: 50 });
@@ -63,6 +65,44 @@ export async function GET(req: NextRequest) {
       else break; // continua sem ninguém disponível
     } catch (e) {
       resultado.erros.push(`${lead.id}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+
+  // 3) Lembretes de retorno que chegaram na hora → notificação para o corretor do lead
+  const { data: retornos } = await db
+    .from("leads")
+    .select("id, nome, corretor_id, retorno_em, retorno_nota")
+    .not("retorno_em", "is", null)
+    .is("retorno_avisado_em", null)
+    .lte("retorno_em", new Date().toISOString())
+    .limit(50);
+
+  for (const r of retornos ?? []) {
+    try {
+      // marca antes de enviar: se duas chamadas rodarem juntas, só uma avisa
+      const { data: marcado } = await db
+        .from("leads")
+        .update({ retorno_avisado_em: new Date().toISOString() })
+        .eq("id", r.id)
+        .is("retorno_avisado_em", null)
+        .select("id");
+      if (!marcado?.length || !r.corretor_id) continue;
+
+      await enviarPush([r.corretor_id], {
+        titulo: `⏰ Hora de retornar para ${r.nome}`,
+        corpo: r.retorno_nota || "Toque para abrir o lead.",
+        url: appUrl(`/leads/${r.id}`),
+        tag: `retorno-${r.id}`,
+        insistente: true,
+        acoes: [
+          { action: "feito", title: "Feito" },
+          { action: "reagendar", title: "Reagendar" },
+        ],
+        dados: { leadId: r.id },
+      });
+      resultado.retornos_avisados++;
+    } catch (e) {
+      resultado.erros.push(`retorno ${r.id}: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 

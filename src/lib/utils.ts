@@ -156,3 +156,38 @@ export function appUrl(path = "") {
   const base = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
   return `${base}${path}`;
 }
+
+// ---------------------------------------------------------------------
+// Horário de Brasília (o servidor roda em UTC)
+// ---------------------------------------------------------------------
+
+/** "2026-12-26T14:30" digitado no horário de Brasília -> ISO (UTC). */
+export function deHorarioBrasilia(valor: string | null | undefined): string | null {
+  if (!valor) return null;
+  const v = valor.length === 16 ? `${valor}:00` : valor;
+  const d = new Date(`${v}-03:00`);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/** ISO -> "2026-12-26T14:30" no horário de Brasília (para inputs datetime-local). */
+export function paraHorarioBrasilia(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(new Date(iso).getTime() - 3 * 3600_000);
+  return d.toISOString().slice(0, 16);
+}
+
+/** "sáb 26/12 às 14:30" */
+export function formatarDiaHora(iso: string | null | undefined) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  const dia = d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "short", day: "2-digit", month: "2-digit" });
+  const hora = d.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+  return `${dia.replace(".", "").replace(",", "")} às ${hora}`;
+}
+
+export function formatarHora(iso: string | null | undefined) {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+}
+
+export const SALA_PROSPERA = "Sala da Prospera";

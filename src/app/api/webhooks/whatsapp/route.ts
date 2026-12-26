@@ -1,3 +1,4 @@
+import { iaPodeAtender } from "@/lib/ia";
 import { NextResponse, after, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { interpretarWebhook, enviarTexto, type MensagemRecebida } from "@/lib/whatsapp";
@@ -66,7 +67,7 @@ async function processarMensagem(msg: MensagemRecebida) {
         telefone: msg.telefone,
         origem: "whatsapp",
         etapa: "triagem_ia",
-        ia_ativa: true,
+        ia_ativa: await iaPodeAtender(db),
         ia_primeira_msg_em: new Date().toISOString(),
       })
       .select("*")

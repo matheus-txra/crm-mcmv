@@ -1,27 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Bot, ChevronLeft, ChevronRight, Filter, MessageCircle, Search, ShieldAlert, X } from "lucide-react";
+import { Bot, ChevronLeft, Download, ChevronRight, Filter, MessageCircle, Search, ShieldAlert, X } from "lucide-react";
 import { getUsuarioAtual } from "@/lib/supabase/server";
 import { ETAPAS, cn, formatarMoeda, formatarTelefone, labelEtapa, linkWhatsApp, tempoRelativo } from "@/lib/utils";
 import type { EtapaFunil, Lead } from "@/types/database";
+import { aplicarFiltrosLeads, type FiltrosLeads } from "@/lib/filtros-leads";
 
 export const metadata: Metadata = { title: "Leads" };
 export const dynamic = "force-dynamic";
 
 const POR_PAGINA = 50;
 
-type Filtros = {
-  q?: string;
-  corretor?: string;
-  etapa?: string;
-  empreendimento?: string;
-  faixa?: string;
-  renda_min?: string;
-  renda_max?: string;
-  fgts?: string;
-  sem_restricao?: string;
-  pagina?: string;
-};
+type Filtros = FiltrosLeads;
 
 type LinhaLead = Pick<
   Lead,
@@ -40,12 +30,6 @@ type LinhaLead = Pick<
   | "created_at"
 > & { empreendimento: { nome: string } | null; corretor: { nome: string } | null };
 
-function numero(v?: string) {
-  if (!v) return null;
-  const n = Number(v.replace(/\./g, "").replace(",", ".").replace(/[^\d.]/g, ""));
-  return Number.isFinite(n) && n > 0 ? n : null;
-}
-
 export default async function LeadsPage({ searchParams }: { searchParams: Promise<Filtros> }) {
   const { supabase, isAdmin } = await getUsuarioAtual();
   const f = await searchParams;
@@ -60,24 +44,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
     .order("created_at", { ascending: false })
     .range((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA - 1);
 
-  const q = (f.q ?? "").trim().replace(/[,()%*]/g, " ").trim();
-  if (q) {
-    const digitos = q.replace(/\D/g, "");
-    consulta =
-      digitos.length >= 4
-        ? consulta.or(`nome.ilike.%${q}%,telefone.ilike.%${digitos}%`)
-        : consulta.ilike("nome", `%${q}%`);
-  }
-  if (isAdmin && f.corretor) consulta = f.corretor === "nenhum" ? consulta.is("corretor_id", null) : consulta.eq("corretor_id", f.corretor);
-  if (f.etapa && ETAPAS.some((e) => e.id === f.etapa)) consulta = consulta.eq("etapa", f.etapa as EtapaFunil);
-  if (f.empreendimento) consulta = consulta.eq("empreendimento_id", f.empreendimento);
-  if (f.faixa && ["1", "2", "3", "4"].includes(f.faixa)) consulta = consulta.eq("faixa_mcmv", Number(f.faixa));
-  const rMin = numero(f.renda_min);
-  const rMax = numero(f.renda_max);
-  if (rMin) consulta = consulta.gte("renda_familiar", rMin);
-  if (rMax) consulta = consulta.lte("renda_familiar", rMax);
-  if (f.fgts === "sim") consulta = consulta.gt("fgts_saldo", 0);
-  if (f.sem_restricao === "sim") consulta = consulta.eq("possui_restricao_cpf", false);
+  consulta = aplicarFiltrosLeads(consulta, f, isAdmin);
 
   const [{ data, count, error }, { data: corretores }, { data: empreendimentos }] = await Promise.all([
     consulta,
@@ -89,6 +56,10 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const total = count ?? 0;
   const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
   const temFiltro = Object.entries(f).some(([k, v]) => k !== "pagina" && v);
+
+  const paramsExportar = new URLSearchParams();
+  Object.entries(f).forEach(([k, v]) => v && k !== "pagina" && paramsExportar.set(k, v));
+  const linkExportar = paramsExportar.toString();
 
   const linkPagina = (p: number) => {
     const params = new URLSearchParams();
@@ -107,6 +78,12 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           <h1 className="text-xl font-semibold text-slate-900 lg:text-2xl">Leads</h1>
           <p className="text-sm text-slate-500">{total} encontrado(s)</p>
         </div>
+        <a
+          href={`/api/leads/exportar?${linkExportar}`}
+          className="inline-flex h-10 items-center gap-2 rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800"
+        >
+          <Download className="h-4 w-4" /> Exportar planilha
+        </a>
       </div>
 
       {/* Filtros (formulário GET: funciona até sem JavaScript) */}

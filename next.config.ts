@@ -3,6 +3,10 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  experimental: {
+    // fotos dos empreendimentos (já reduzidas no navegador)
+    serverActions: { bodySizeLimit: "4mb" },
+  },
   eslint: {
     // O projeto não inclui ESLint para simplificar o deploy; o TypeScript continua checando no build.
     ignoreDuringBuilds: true,

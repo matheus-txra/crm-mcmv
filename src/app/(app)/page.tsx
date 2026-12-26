@@ -3,6 +3,8 @@ import Link from "next/link";
 import {
   AlertTriangle,
   Bot,
+  CalendarCheck,
+  MapPin,
   CheckCircle2,
   Clock,
   Inbox,
@@ -12,7 +14,7 @@ import {
   UserX,
 } from "lucide-react";
 import { getUsuarioAtual } from "@/lib/supabase/server";
-import { ETAPAS, cn } from "@/lib/utils";
+import { ETAPAS, SALA_PROSPERA, cn, formatarHora } from "@/lib/utils";
 import { CartaoNotificacoes } from "@/components/notificacoes";
 import type { EtapaFunil, MetricasGerais, RankingCorretor } from "@/types/database";
 
@@ -47,12 +49,26 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const desde = inicioPeriodo(periodo).toISOString();
   const ate = new Date(Date.now() + 60_000).toISOString();
 
-  const [{ data: metricasData }, { data: rankingData }, { data: etapasData }, { data: configData }] = await Promise.all([
+  const hojeInicio = inicioPeriodo("hoje");
+  const [{ data: metricasData }, { data: rankingData }, { data: etapasData }, { data: configData }, { data: visitasData }] = await Promise.all([
     supabase.rpc("metricas_gerais", { p_desde: desde, p_ate: ate }),
     supabase.rpc("ranking_corretores", { p_desde: desde, p_ate: ate }),
     supabase.from("leads").select("etapa").gte("created_at", desde).limit(20000),
     supabase.from("configuracoes").select("ia_ativa_global, tempo_limite_aceite_min").eq("id", 1).single(),
+    supabase.rpc("agenda_visitas", {
+      p_de: hojeInicio.toISOString(),
+      p_ate: new Date(hojeInicio.getTime() + 7 * 86400_000).toISOString(),
+    }),
   ]);
+
+  type Visita = { lead_id: string; cliente: string; visita_em: string; local: string; corretor: string | null; corretor_id: string | null };
+  const visitas = (visitasData ?? []) as Visita[];
+  const diasVisita = new Map<string, Visita[]>();
+  for (const v of visitas) {
+    const dia = new Date(v.visita_em).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit" });
+    diasVisita.set(dia, [...(diasVisita.get(dia) ?? []), v]);
+  }
+  const hojeRotulo = new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit" });
 
   const m = ((metricasData as MetricasGerais[] | null)?.[0] ?? {}) as Partial<MetricasGerais>;
   const ranking = (rankingData ?? []) as RankingCorretor[];
@@ -119,6 +135,55 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       </div>
 
       <CartaoNotificacoes />
+
+      {/* Agenda de visitas (todos os corretores veem) */}
+      <section className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200 lg:p-5">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+          <CalendarCheck className="h-4 w-4 text-brand-600" /> Agenda de visitas · próximos 7 dias
+        </h2>
+        {visitas.length === 0 ? (
+          <p className="mt-3 text-sm text-slate-500">Nenhuma visita agendada.</p>
+        ) : (
+          <div className="mt-3 space-y-4">
+            {Array.from(diasVisita.entries()).map(([dia, lista]) => (
+              <div key={dia}>
+                <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  {dia === hojeRotulo ? `Hoje · ${dia}` : dia}
+                </p>
+                <ul className="divide-y divide-slate-100 rounded-lg ring-1 ring-slate-100">
+                  {lista.map((v) => {
+                    const conteudo = (
+                      <>
+                        <span className="w-12 shrink-0 font-semibold text-slate-900">{formatarHora(v.visita_em)}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium text-slate-800">{v.cliente}</span>
+                          <span className="flex items-center gap-1 text-xs text-slate-500">
+                            <MapPin className="h-3 w-3 shrink-0" />
+                            <span className={cn("truncate", v.local === SALA_PROSPERA && "font-medium text-brand-700")}>{v.local}</span>
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-right text-xs text-slate-500">{v.corretor ?? "—"}</span>
+                      </>
+                    );
+                    const meu = isAdmin || v.corretor_id === profile.id;
+                    return (
+                      <li key={v.lead_id}>
+                        {meu ? (
+                          <Link href={`/leads/${v.lead_id}`} className="flex items-center gap-3 px-3 py-2 text-sm hover:bg-slate-50">
+                            {conteudo}
+                          </Link>
+                        ) : (
+                          <div className="flex items-center gap-3 px-3 py-2 text-sm">{conteudo}</div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {isAdmin && (m.sem_corretor ?? 0) > 0 && (
         <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">

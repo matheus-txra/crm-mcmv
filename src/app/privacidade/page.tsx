@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { BotaoWhatsappFlutuante } from "@/components/site/botao-whatsapp";
 
 export const metadata: Metadata = {
   title: "Política de Privacidade",
@@ -114,6 +115,7 @@ export default function PrivacidadePage() {
           </a>
         </p>
       </article>
+      <BotaoWhatsappFlutuante />
     </main>
   );
 }

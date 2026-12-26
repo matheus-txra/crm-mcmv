@@ -5,7 +5,7 @@ import { createClient, getUsuarioAtual } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { enviarTexto } from "@/lib/whatsapp";
 import { enviarPush } from "@/lib/push";
-import { appUrl, calcularFaixa, formatarTelefone, linkWhatsApp } from "@/lib/utils";
+import { SALA_PROSPERA, appUrl, calcularFaixa, deHorarioBrasilia, formatarHora, formatarTelefone, linkWhatsApp } from "@/lib/utils";
 import type { EtapaFunil, Lead } from "@/types/database";
 
 export interface ResultadoAcao {
@@ -107,7 +107,6 @@ export async function salvarDadosLead(_e: EstadoForm, fd: FormData): Promise<Est
     valor_entrada: num("valor_entrada"),
     possui_restricao_cpf: tri("possui_restricao_cpf"),
     possui_imovel: tri("possui_imovel"),
-    visita_agendada_em: String(fd.get("visita_agendada_em") || "") ? new Date(String(fd.get("visita_agendada_em"))).toISOString() : null,
   };
 
   const { error } = await supabase.from("leads").update(dados).eq("id", leadId);
@@ -189,6 +188,80 @@ export async function reatribuirLead(leadId: string, corretorId: string): Promis
     );
   }
 
+  revalidarLead(leadId);
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------
+// Visita agendada
+// ---------------------------------------------------------------------
+
+export interface ResultadoVisita extends ResultadoAcao {
+  aviso?: string;
+}
+
+/** Move para "Visita agendada" gravando data, hora e local. Avisa (sem bloquear) se a sala já tiver visita perto do horário. */
+export async function agendarVisita(leadId: string, dataHora: string, local: string): Promise<ResultadoVisita> {
+  const quando = deHorarioBrasilia(dataHora);
+  if (!quando) return { ok: false, erro: "Informe a data e o horário da visita." };
+  const lugar = local.trim().slice(0, 200) || SALA_PROSPERA;
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("leads")
+    .update({ etapa: "visita_agendada", visita_agendada_em: quando, visita_local: lugar, motivo_perda: null })
+    .eq("id", leadId);
+  if (error) return { ok: false, erro: error.message };
+
+  let aviso: string | undefined;
+  if (lugar === SALA_PROSPERA) {
+    const t = new Date(quando).getTime();
+    const { data } = await supabase.rpc("agenda_visitas", {
+      p_de: new Date(t - 60 * 60_000 + 1).toISOString(),
+      p_ate: new Date(t + 60 * 60_000).toISOString(),
+    });
+    const outras = ((data ?? []) as { lead_id: string; visita_em: string; local: string; corretor: string | null }[]).filter(
+      (v) => v.lead_id !== leadId && v.local === SALA_PROSPERA
+    );
+    if (outras.length) {
+      aviso = `Atenção: a sala já tem visita às ${outras.map((v) => `${formatarHora(v.visita_em)}${v.corretor ? ` (${v.corretor})` : ""}`).join(", ")}.`;
+    }
+  }
+
+  revalidarLead(leadId);
+  return { ok: true, aviso };
+}
+
+// ---------------------------------------------------------------------
+// Lembrete de retorno (um por lead; o novo substitui o anterior)
+// ---------------------------------------------------------------------
+
+export async function agendarRetorno(leadId: string, dataHora: string, nota: string): Promise<ResultadoAcao> {
+  const quando = deHorarioBrasilia(dataHora);
+  if (!quando) return { ok: false, erro: "Escolha quando quer ser lembrado." };
+  if (new Date(quando).getTime() < Date.now() - 60_000) return { ok: false, erro: "Esse horário já passou." };
+
+  const supabase = await createClient();
+  const { data: lead } = await supabase.from("leads").select("corretor_id").eq("id", leadId).maybeSingle();
+  if (!lead) return { ok: false, erro: "Lead não encontrado." };
+  if (!lead.corretor_id) return { ok: false, erro: "Este lead ainda não tem corretor para receber o lembrete." };
+
+  const { error } = await supabase
+    .from("leads")
+    .update({ retorno_em: quando, retorno_nota: nota.trim().slice(0, 300) || null, retorno_avisado_em: null })
+    .eq("id", leadId);
+  if (error) return { ok: false, erro: error.message };
+  revalidarLead(leadId);
+  return { ok: true };
+}
+
+export async function concluirRetorno(leadId: string): Promise<ResultadoAcao> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("leads")
+    .update({ retorno_em: null, retorno_nota: null, retorno_avisado_em: null })
+    .eq("id", leadId);
+  if (error) return { ok: false, erro: error.message };
   revalidarLead(leadId);
   return { ok: true };
 }

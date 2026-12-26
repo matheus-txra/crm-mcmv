@@ -15,7 +15,7 @@ export default async function FunilPage({ searchParams }: { searchParams: Promis
 
   const limiteFechados = new Date(Date.now() - DIAS_FECHADOS * 86400_000).toISOString();
   const campos =
-    "id, nome, telefone, cidade, etapa, status_aceite, prazo_aceite, corretor_id, faixa_mcmv, renda_familiar, fgts_saldo, possui_restricao_cpf, ia_ativa, triagem_concluida, created_at, updated_at, origem, empreendimento:empreendimentos(nome)";
+    "id, nome, telefone, cidade, etapa, status_aceite, prazo_aceite, corretor_id, faixa_mcmv, renda_familiar, fgts_saldo, possui_restricao_cpf, ia_ativa, triagem_concluida, created_at, updated_at, origem, visita_agendada_em, visita_local, retorno_em, retorno_nota, empreendimento:empreendimentos(nome)";
 
   let abertos = supabase
     .from("leads")

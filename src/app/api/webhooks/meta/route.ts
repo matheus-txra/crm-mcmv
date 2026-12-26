@@ -1,3 +1,4 @@
+import { iaPodeAtender } from "@/lib/ia";
 import { NextResponse, after, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { assinaturaMetaValida, buscarLeadMeta } from "@/lib/meta";
@@ -150,7 +151,7 @@ async function processarLead(ev: EventoLeadgen) {
 
     // lead perdido que voltou: reabre para a roleta
     if (existente.etapa === "perdido") {
-      await db.from("leads").update({ etapa: "novo_lead", motivo_perda: null, ia_ativa: true }).eq("id", existente.id);
+      await db.from("leads").update({ etapa: "novo_lead", motivo_perda: null, ia_ativa: await iaPodeAtender(db) }).eq("id", existente.id);
       await distribuirLead(existente.id, "atribuicao");
     }
     return;
@@ -174,7 +175,7 @@ async function processarLead(ev: EventoLeadgen) {
       meta_dados_brutos: { respostas: dados.respostas, bruto: dados.bruto },
       empreendimento_id: empreendimentoId,
       etapa: "novo_lead",
-      ia_ativa: !ehTeste,
+      ia_ativa: !ehTeste && (await iaPodeAtender(db)),
     })
     .select("id")
     .single();

@@ -70,3 +70,14 @@ body {
 .alerta-pendente {
   animation: pulso-alerta 1.8s ease-in-out infinite;
 }
+
+/* Mosaico de fotos do site: colunas sobem e descem devagar */
+@keyframes mosaico-sobe {
+  from { transform: translateY(0); }
+  to { transform: translateY(-50%); }
+}
+.mosaico-sobe { animation: mosaico-sobe linear infinite; }
+.mosaico-desce { animation: mosaico-sobe linear infinite reverse; }
+@media (prefers-reduced-motion: reduce) {
+  .mosaico-sobe, .mosaico-desce { animation: none; }
+}

@@ -4,8 +4,10 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  AlarmClock,
   AlertTriangle,
   Bot,
+  CalendarCheck,
   Building2,
   CheckCircle2,
   Hand,
@@ -18,9 +20,12 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { assumirLead, moverEtapa } from "@/app/actions/leads";
+import { ModalRetorno, ModalVisita } from "@/components/lead/agenda";
 import {
   ETAPAS,
+  SALA_PROSPERA,
   cn,
+  formatarDiaHora,
   formatarMoeda,
   linkWhatsApp,
   minutosRestantes,
@@ -48,6 +53,10 @@ export type LeadCard = Pick<
   | "created_at"
   | "updated_at"
   | "origem"
+  | "visita_agendada_em"
+  | "visita_local"
+  | "retorno_em"
+  | "retorno_nota"
 > & { empreendimento_nome: string | null };
 
 interface Props {
@@ -66,6 +75,7 @@ export function KanbanBoard({ leadsIniciais, corretores, usuarioId, isAdmin, fil
   const [colunaAlvo, setColunaAlvo] = useState<EtapaFunil | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [, iniciar] = useTransition();
+  const [modal, setModal] = useState<{ tipo: "visita" | "retorno"; lead: LeadCard } | null>(null);
 
   // dados novos do servidor (refresh / realtime)
   useEffect(() => setLeads(leadsIniciais), [leadsIniciais]);
@@ -134,6 +144,10 @@ export function KanbanBoard({ leadsIniciais, corretores, usuarioId, isAdmin, fil
       const r = window.prompt(`Por que o lead ${primeiroNome(lead.nome)} foi perdido?`);
       if (!r?.trim()) return;
       motivo = r.trim();
+    }
+    if (etapa === "visita_agendada") {
+      setModal({ tipo: "visita", lead });
+      return;
     }
 
     const anterior = lead.etapa;
@@ -247,6 +261,7 @@ export function KanbanBoard({ leadsIniciais, corretores, usuarioId, isAdmin, fil
                       setColunaAlvo(null);
                     }}
                     onMover={(etapaNova) => mover(l.id, etapaNova)}
+                    onRetorno={() => setModal({ tipo: "retorno", lead: l })}
                     onAssumido={() =>
                       setLeads((ls) =>
                         ls.map((x) =>
@@ -269,6 +284,35 @@ export function KanbanBoard({ leadsIniciais, corretores, usuarioId, isAdmin, fil
           );
         })}
       </div>
+
+      {modal?.tipo === "visita" && (
+        <ModalVisita
+          leadId={modal.lead.id}
+          nome={modal.lead.nome}
+          visitaAtual={modal.lead.visita_agendada_em}
+          localAtual={modal.lead.visita_local}
+          onFechar={() => setModal(null)}
+          onSalvo={({ visita, local }) =>
+            setLeads((ls) =>
+              ls.map((x) =>
+                x.id === modal.lead.id ? { ...x, etapa: "visita_agendada", visita_agendada_em: visita, visita_local: local } : x
+              )
+            )
+          }
+        />
+      )}
+      {modal?.tipo === "retorno" && (
+        <ModalRetorno
+          leadId={modal.lead.id}
+          nome={modal.lead.nome}
+          retornoAtual={modal.lead.retorno_em}
+          notaAtual={modal.lead.retorno_nota}
+          onFechar={() => setModal(null)}
+          onSalvo={({ retorno, nota }) =>
+            setLeads((ls) => ls.map((x) => (x.id === modal.lead.id ? { ...x, retorno_em: retorno, retorno_nota: nota || null } : x)))
+          }
+        />
+      )}
     </div>
   );
 }
@@ -285,6 +329,7 @@ function CardLead({
   onDragStart,
   onDragEnd,
   onMover,
+  onRetorno,
   onAssumido,
   onErro,
 }: {
@@ -295,6 +340,7 @@ function CardLead({
   onDragStart: (e: React.DragEvent) => void;
   onDragEnd: () => void;
   onMover: (etapa: EtapaFunil) => void;
+  onRetorno: () => void;
   onAssumido: () => void;
   onErro: (msg: string) => void;
 }) {
@@ -349,6 +395,26 @@ function CardLead({
             </span>
           )}
         </div>
+
+        {lead.etapa === "visita_agendada" && lead.visita_agendada_em && (
+          <p className="mt-1.5 flex items-start gap-1.5 rounded-md bg-sky-50 px-2 py-1 text-xs font-medium text-sky-900">
+            <CalendarCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>
+              {formatarDiaHora(lead.visita_agendada_em)} · {lead.visita_local || SALA_PROSPERA}
+            </span>
+          </p>
+        )}
+        {lead.retorno_em && (
+          <p
+            className={cn(
+              "mt-1.5 flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium",
+              new Date(lead.retorno_em).getTime() <= Date.now() ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"
+            )}
+          >
+            <AlarmClock className="h-3.5 w-3.5 shrink-0" />
+            <span className="line-clamp-1">Retorno {formatarDiaHora(lead.retorno_em)}</span>
+          </p>
+        )}
 
         <div className="mt-1.5 space-y-1 text-xs text-slate-500">
           {lead.empreendimento_nome && (
@@ -417,6 +483,16 @@ function CardLead({
               </option>
             ))}
           </select>
+        )}
+        {!podeAssumir && (
+          <button
+            onClick={onRetorno}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+            title="Agendar retorno"
+            aria-label="Agendar retorno"
+          >
+            <AlarmClock className="h-4 w-4" />
+          </button>
         )}
         <a
           href={linkWhatsApp(lead.telefone)}

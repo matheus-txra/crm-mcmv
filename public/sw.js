@@ -20,7 +20,8 @@ self.addEventListener("push", (event) => {
     renotify: !!dados.tag,
     requireInteraction: !!dados.requireInteraction,
     vibrate: [200, 100, 200, 100, 300],
-    data: { url: dados.url || "/" },
+    data: { url: dados.url || "/", extra: dados.extra || {} },
+    actions: Array.isArray(dados.actions) ? dados.actions.slice(0, 2) : [],
   };
 
   event.waitUntil(self.registration.showNotification(titulo, opcoes));
@@ -28,7 +29,27 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const destino = (event.notification.data && event.notification.data.url) || "/";
+  const dados = event.notification.data || {};
+  const extra = dados.extra || {};
+  let destino = dados.url || "/";
+
+  // Lembrete de retorno: "Feito" conclui sem abrir o app; "Reagendar" abre a tela para escolher novo horário
+  if (event.action === "feito" && extra.leadId) {
+    event.waitUntil(
+      fetch("/api/retornos/concluir", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ leadId: extra.leadId }),
+      })
+        .then((r) => (r.ok ? null : self.clients.openWindow(destino)))
+        .catch(() => self.clients.openWindow(destino))
+    );
+    return;
+  }
+  if (event.action === "reagendar") {
+    destino += (destino.includes("?") ? "&" : "?") + "retorno=1";
+  }
 
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((janelas) => {
